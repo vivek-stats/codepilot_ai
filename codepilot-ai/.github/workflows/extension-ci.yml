@@ -1,0 +1,56 @@
+name: CodePilot Extension CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'extension/**'
+      - '.github/workflows/extension-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'extension/**'
+      - '.github/workflows/extension-ci.yml'
+
+jobs:
+  build-and-test:
+    name: Build & Test Extension
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: extension/package-lock.json
+
+      - name: Install Extension Dependencies
+        run: |
+          cd extension
+          npm ci
+
+      - name: TypeScript Typecheck
+        run: |
+          cd extension
+          npm run typecheck
+
+      - name: Run Extension Unit Tests
+        run: |
+          cd extension
+          npm test
+
+      - name: Build Extension (Manifest V3)
+        run: |
+          cd extension
+          npm run build
+
+      - name: Upload Unpacked Extension Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: codepilot-ai-extension-unpacked
+          path: extension/dist
+          retention-days: 14

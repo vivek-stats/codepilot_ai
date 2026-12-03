@@ -1,0 +1,129 @@
+services:
+  # -------------------------------------------------------------
+  # Caddy Reverse Proxy (HTTPS & TLS Auto-Management)
+  # -------------------------------------------------------------
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: codepilot-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - proxy_net
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+
+  # -------------------------------------------------------------
+  # FastAPI Backend Service
+  # -------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: codepilot-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      API_HOST: "0.0.0.0"
+      API_PORT: "8000"
+      DATA_DIR: "/app/data"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://localhost:3000}
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-true}
+      SCHEDULER_TIMEZONE: ${SCHEDULER_TIMEZONE:-Asia/Kolkata}
+      SCHEDULER_HOUR: ${SCHEDULER_HOUR:-9}
+      SCHEDULER_MINUTE: ${SCHEDULER_MINUTE:-0}
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5-coder:3b}
+      LLM_API_KEY: ${LLM_API_KEY:-ollama}
+      SANDBOX_TEMP_DIR: "/tmp/codepilot-sandbox"
+    volumes:
+      - codepilot_data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /tmp/codepilot-sandbox:/tmp/codepilot-sandbox
+    networks:
+      - proxy_net
+      - internal_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # -------------------------------------------------------------
+  # Next.js Frontend Service
+  # -------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    container_name: codepilot-frontend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    networks:
+      - proxy_net
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # -------------------------------------------------------------
+  # Optional Local Ollama Service (Activated with --profile with-ollama)
+  # -------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:0.5.7
+    container_name: codepilot-ollama
+    profiles:
+      - with-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - internal_net
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  codepilot_data:
+    name: codepilot_app_data
+  caddy_data:
+    name: codepilot_caddy_data
+  caddy_config:
+    name: codepilot_caddy_config
+  ollama_data:
+    name: codepilot_ollama_data
+
+networks:
+  proxy_net:
+    driver: bridge
+  internal_net:
+    driver: bridge

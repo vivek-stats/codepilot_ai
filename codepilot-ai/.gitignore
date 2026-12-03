@@ -1,0 +1,51 @@
+# Environment and secret files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.cert
+*.crt
+
+# Python virtual environments & bytecode
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node.js & Next.js build artifacts
+node_modules/
+.next/
+.next-*/
+out/
+build/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Persistent data & runtime state
+data/
+backend/data/
+*.tmp
+*.tmp-*
+*.backup
+*.log
+
+# Backup archives
+backups/
+*.tar.gz
+*.zip
+
+# Operating System & IDE artifacts
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

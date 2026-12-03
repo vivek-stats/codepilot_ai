@@ -1,0 +1,8 @@
+fastapi==0.115.12
+uvicorn[standard]==0.34.0
+pydantic-settings==2.8.1
+pymongo==4.11.3
+apscheduler==3.11.0
+httpx==0.28.1
+python-dotenv==1.0.1
+cryptography==50.0.2
